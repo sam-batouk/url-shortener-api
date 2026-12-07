@@ -20,9 +20,13 @@ def grist_service():
 
 @pytest.fixture
 def mock_async_client():
-    """Mock httpx.AsyncClient"""
+    """Mock httpx.AsyncClient with async HTTP methods"""
     with patch("httpx.AsyncClient") as mock_client:
         mock_instance = MagicMock()
+        mock_instance.post = AsyncMock()
+        mock_instance.get = AsyncMock()
+        mock_instance.patch = AsyncMock()
+        mock_instance.delete = AsyncMock()
         mock_client.return_value.__aenter__.return_value = mock_instance
         yield mock_instance
 
@@ -53,7 +57,8 @@ async def test_create_url_record_success(grist_service, mock_async_client):
     result = await grist_service.create_url_record(url_data)
     
     assert result is not None
-    assert "short_id" in result
+    assert result["id"] == "rec_123"
+    assert result["fields"]["short_id"] == "test123"
     mock_async_client.post.assert_called_once()
 
 
