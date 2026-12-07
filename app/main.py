@@ -89,6 +89,21 @@ async def create_short_url(url_request: URLCreateRequest):
         )
 
 
+@app.get("/health", summary="Health check endpoint")
+async def health_check():
+    """
+    Health check endpoint to verify API is running.
+    
+    Returns:
+        dict: Simple health status
+    """
+    return {
+        "status": "healthy",
+        "timestamp": datetime.utcnow().isoformat(),
+        "service": "URL Shortener API"
+    }
+
+
 @app.get("/{short_id}", summary="Redirect to original URL")
 async def redirect_to_original(short_id: str, request: Request):
     """
@@ -167,23 +182,10 @@ async def get_url_stats(short_id: str):
             "clicks": url_record.get("clicks", 0)
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Failed to get URL stats: {str(e)}"
         )
-
-
-@app.get("/health", summary="Health check endpoint")
-async def health_check():
-    """
-    Health check endpoint to verify API is running.
-    
-    Returns:
-        dict: Simple health status
-    """
-    return {
-        "status": "healthy",
-        "timestamp": datetime.utcnow().isoformat(),
-        "service": "URL Shortener API"
-    }

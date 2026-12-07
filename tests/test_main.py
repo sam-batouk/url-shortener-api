@@ -90,7 +90,7 @@ async def test_redirect_to_original(mock_grist_service):
     
     short_id = "test123"
     
-    response = client.get(f"/{short_id}")
+    response = client.get(f"/{short_id}", follow_redirects=False)
     assert response.status_code == 301
     assert response.headers["location"] == "https://example.com"
     
@@ -147,6 +147,46 @@ async def test_get_url_stats_not_found(mock_grist_service):
     response = client.get(f"/stats/{short_id}")
     assert response.status_code == 404
     assert "not found" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_redirect_adds_https_scheme(mock_grist_service):
+    """Test that https:// is added when original URL has no scheme"""
+    _, mock_get, _ = mock_grist_service
+
+    mock_get.return_value = {
+        "short_id": "test123",
+        "original_url": "example.com/page",
+        "clicks": 0
+    }
+
+    response = client.get("/test123", follow_redirects=False)
+    assert response.status_code == 301
+    assert response.headers["location"] == "https://example.com/page"
+
+
+@pytest.mark.asyncio
+async def test_create_short_url_grist_failure(mock_grist_service):
+    """Test that a Grist failure returns 500"""
+    mock_create, _, _ = mock_grist_service
+
+    mock_create.side_effect = Exception("Grist is down")
+
+    response = client.post("/shorten", json={"original_url": "https://example.com"})
+    assert response.status_code == 500
+    assert "Failed to create short URL" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_get_url_stats_internal_error(mock_grist_service):
+    """Test that an unexpected Grist error returns 500"""
+    _, mock_get, _ = mock_grist_service
+
+    mock_get.side_effect = Exception("Connection error")
+
+    response = client.get("/stats/test123")
+    assert response.status_code == 500
+    assert "Failed to get URL stats" in response.json()["detail"]
 
 
 def test_create_short_url_invalid_url():
